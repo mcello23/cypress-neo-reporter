@@ -10,6 +10,8 @@ One HTML report for Cypress runs: failures grouped by cause, history from your C
 
 ![The report overview: pass rate, failure groups, run history, new and fixed failures, and AI triage](https://raw.githubusercontent.com/mcello23/cypress-neo-reporter/main/docs/assets/report-dark.png)
 
+[Live demo report](https://mcello23.github.io/cypress-neo-reporter/): this repo's own Cypress 16 run, with one passing, one flaky and one failing test, rebuilt on every push to main.
+
 ## Walkthrough
 
 Switch themes, drill from a failure group straight into phased steps and network diagnostics, copy an AI triage prompt, zoom failure screenshots in the gallery and filter with `tag:smoke`:

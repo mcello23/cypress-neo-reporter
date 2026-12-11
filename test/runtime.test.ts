@@ -235,10 +235,11 @@ test('clips are only cut when the video length is known, and good clips survive 
   const specVideo = join(tempDir(), 'cart.cy.ts.mp4');
   writeFileSync(specVideo, '');
   const tests = [cypressTest(['Cart', 'works'], 'failed'), cypressTest(['Cart', 'broken'], 'failed')] as unknown as CypressCommandLine.TestResult[];
-  const calls: Array<{ command: string; options: { timeout?: number } }> = [];
+  const calls: Array<{ command: string; args: string[]; options: { timeout?: number } }> = [];
   t.mock.method(childProcess, 'spawnSync', (command: string, args: string[], options: { timeout?: number }) => {
-    calls.push({ command, options });
+    calls.push({ command, args, options });
     if (command === 'ffprobe') return { status: 0, stdout: '4\n' };
+    if (args[0] === '-hide_banner') return { status: 1, stderr: 'At least one output file must be specified\n' };
     const output = args[args.length - 1];
     if (output.includes('broken')) return { status: 1 };
     writeFileSync(output, 'clip');
@@ -246,12 +247,32 @@ test('clips are only cut when the video length is known, and good clips survive 
   });
 
   assert.equal(cutFailedTestVideos({ ffmpeg: 'ffmpeg', ffprobe: null }, specVideo, tests, () => undefined), false);
-  assert.equal(calls.length, 0);
+  assert.deepEqual(calls.map(call => [call.command, ...call.args]), [['ffmpeg', '-hide_banner', '-i', specVideo]]);
 
   assert.equal(cutFailedTestVideos({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' }, specVideo, tests, () => undefined), false);
   assert.ok(existsSync(testVideoPath(specVideo, ['Cart', 'works'])));
   assert.ok(!existsSync(testVideoPath(specVideo, ['Cart', 'broken'])));
   assert.ok(calls.length > 0 && calls.every(call => (call.options.timeout ?? 0) > 0));
+});
+
+test('without ffprobe the video length comes from ffmpeg and cuts the same clips', t => {
+  const tests = [cypressTest(['Cart', 'passes'], 'passed'), cypressTest(['Cart', 'fails'], 'failed')] as unknown as CypressCommandLine.TestResult[];
+  const cuts: string[][] = [];
+  t.mock.method(childProcess, 'spawnSync', (command: string, args: string[]) => {
+    if (command === 'ffprobe') return { status: 0, stdout: '3.5\n' };
+    if (args[0] === '-hide_banner') return { status: 1, stderr: '  Duration: 00:00:03.50, start: 0.000000, bitrate: 468 kb/s\n' };
+    cuts.push(args.slice(1, 5));
+    writeFileSync(args[args.length - 1], 'clip');
+    return { status: 0 };
+  });
+
+  for (const ffprobe of ['ffprobe', null]) {
+    const specVideo = join(tempDir(), 'cart.cy.ts.mp4');
+    writeFileSync(specVideo, '');
+    assert.equal(cutFailedTestVideos({ ffmpeg: 'ffmpeg', ffprobe }, specVideo, tests, () => undefined), true);
+    assert.ok(existsSync(testVideoPath(specVideo, ['Cart', 'fails'])));
+  }
+  assert.deepEqual(cuts, [['-ss', '2.5', '-t', '2'], ['-ss', '2.5', '-t', '2']]);
 });
 
 test('long test titles give short, distinct clip file names', () => {

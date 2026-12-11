@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- Per-test clips are cut again with Cypress 16.4 and later, which ship ffmpeg without ffprobe. Without ffprobe the video length is read from ffmpeg, so Cypress below 15.16 gets clips too, and the "ffprobe not found" warning is gone.
+- The HTML report declares an empty icon, so browsers no longer request `/favicon.ico` from the server that hosts the report and log a 404 for it.
+
 ## 2.1.1
 
 ### Docs

@@ -849,6 +849,7 @@ export function generateHtmlReport(summary: ReportSummary): string {
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:,">
   <title>${escapeHtml(teamName ? `${pageTitle} · ${teamName}` : pageTitle)}</title>
   <script>
     (function () {

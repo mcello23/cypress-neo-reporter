@@ -10,6 +10,8 @@ One HTML report for Cypress runs: failures grouped by cause, history from your C
 
 ![The report overview: pass rate, failure groups, run history, new and fixed failures, and AI triage](https://raw.githubusercontent.com/mcello23/cypress-neo-reporter/main/docs/assets/report-dark.png)
 
+[Live demo report](https://mcello23.github.io/cypress-neo-reporter/): this repo's own Cypress 16 run, with one passing, one flaky and one failing test, rebuilt on every push to main.
+
 ## Walkthrough
 
 Switch themes, drill from a failure group straight into phased steps and network diagnostics, copy an AI triage prompt, zoom failure screenshots in the gallery and filter with `tag:smoke`:
@@ -293,7 +295,7 @@ The HTML makes no network requests, and its Content-Security-Policy blocks them.
 
   Or wrap `on` with [cypress-on-fix](https://github.com/bahmutov/cypress-on-fix) (`const on = require('cypress-on-fix')(cypressOn)`), which lets every plugin keep its handlers.
 - Video clips need `video: true` and are only cut for failed or flaky tests. Videos of passing specs are deleted, and a failing spec's full video is replaced by its clips, so Cypress Cloud and CI artifact steps do not see them. Set `keepVideos: true` to keep Cypress's videos.
-- Per-test clips need ffprobe, which ships with Cypress 15.16 and later. On older versions the failing spec's full video is embedded instead.
+- Per-test clips need the length of the spec's video. It is read with the ffprobe that ships with Cypress, or from the bundled ffmpeg on versions without ffprobe (below 15.16, and 16.4 and later). When neither can read it, the failing spec's full video is embedded instead.
 - Screenshots are matched to a test by the file name Cypress gives them by default. This includes screenshots taken in hooks, titles that Cypress cleans up (trailing dots and spaces, characters such as `: / ? " < > |` are removed) and long names that Cypress cuts at 254 bytes. A screenshot that your own `after:screenshot` handler renamed to the test title alone, such as `pays by card.png`, `pays by card -- before each hook.png` or `pays by card (failed) (attempt 2).png`, is attached when no other test that ran in that spec has the same title, or else when exactly one of those tests failed or was flaky. It is not attached when Cypress had already cut the original name. A test outside any `describe` has that renamed name as its own default name, so it keeps such a screenshot even when a test inside a `describe` with the same title failed. A hook screenshot whose default name leaves out inner `describe` titles, such as one from a hook outside every `describe`, goes to one test the same way. A screenshot saved under a custom name, such as `cy.screenshot('cart')`, is not attached. A cut name that two failed or flaky tests share in their first ~250 bytes is attached to both.
 - Failed requests are recorded from the browser's resource timing, which reports status codes in Chromium-based browsers only.
 - Tags come from titles only. The `{ tags }` config of @cypress/grep is not read yet.

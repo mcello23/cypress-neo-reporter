@@ -28,12 +28,20 @@ export function bundledVideoTools(cypressBinaryRoot: string): VideoTools | null 
   return ffmpeg ? { ffmpeg, ffprobe: bundledBinaryPath(cypressBinaryRoot, '@ffprobe-installer', 'ffprobe') } : null;
 }
 
-function readVideoDurationMs(ffprobePath: string | null, videoPath: string): number | null {
-  if (!ffprobePath) return null;
+function readVideoDurationMs(tools: VideoTools, videoPath: string): number | null {
+  if (!tools.ffprobe) return readFfmpegDurationMs(tools.ffmpeg, videoPath);
   const args = ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', videoPath];
-  const result = spawnSync(ffprobePath, args, { encoding: 'utf-8', timeout: FFMPEG_TIMEOUT_MS });
+  const result = spawnSync(tools.ffprobe, args, { encoding: 'utf-8', timeout: FFMPEG_TIMEOUT_MS });
   const seconds = Number(result.stdout?.trim());
   return result.status === 0 && seconds > 0 ? seconds * 1000 : null;
+}
+
+function readFfmpegDurationMs(ffmpegPath: string, videoPath: string): number | null {
+  const result = spawnSync(ffmpegPath, ['-hide_banner', '-i', videoPath], { encoding: 'utf-8', timeout: FFMPEG_TIMEOUT_MS });
+  const match = /Duration: (\d+):(\d{2}):(\d{2}(?:\.\d+)?)/.exec(result.stderr ?? '');
+  if (!match) return null;
+  const ms = (Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3])) * 1000;
+  return ms > 0 ? ms : null;
 }
 
 function runFfmpeg(ffmpegPath: string, args: string[]): boolean {
@@ -87,7 +95,7 @@ export function cutFailedTestVideos(
 ): boolean {
   const testsMs = tests.reduce((sum, test) => sum + (test.duration || 0), 0);
   if (testsMs === 0) return false;
-  const videoMs = readVideoDurationMs(tools.ffprobe, specVideoPath);
+  const videoMs = readVideoDurationMs(tools, specVideoPath);
   if (!videoMs) return false;
   const preRollMs = Math.max(0, videoMs - testsMs);
   const clips: Array<{ path: string; start: number; end: number }> = [];

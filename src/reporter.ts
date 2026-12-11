@@ -50,8 +50,6 @@ export function createNeoReporter(config: Cypress.PluginConfigOptions, options: 
   const tools = config.video ? bundledVideoTools(config.cypressBinaryRoot) : null;
   if (config.video && !tools) {
     console.warn(`[neo-reporter] ffmpeg not found under ${config.cypressBinaryRoot}; failed-spec videos stay uncompressed.`);
-  } else if (tools && !tools.ffprobe) {
-    console.warn(`[neo-reporter] ffprobe not found under ${config.cypressBinaryRoot}; failed specs keep their full video instead of per-test clips.`);
   }
 
   const warnIfBeforeRunReplaced = (): void => {

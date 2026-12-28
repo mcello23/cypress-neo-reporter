@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.2.0
+
 ### Features
 
 - Failed and flaky tests show the page at failure: its URL and title, a check of the failing `cy.get` or `cy.contains` against the page with the closest names it does have, the last 60 Cypress commands and the visible UI. The AI prompts include it. `failureContext: { dom: true }` adds the page's DOM with a copy button, and `failureContext: false` turns all of it off.

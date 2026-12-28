@@ -22,6 +22,7 @@ export type {
   TestAttempt,
   EmbeddedFile,
   NetworkFailure,
+  FailureContext,
   RecordedTestPayload
 } from './types';
 export type { ReportFiles } from './output';

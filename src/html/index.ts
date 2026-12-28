@@ -103,6 +103,21 @@ function videoEvidence(title: string, video: EmbeddedFile, id: string): string {
             `;
 }
 
+function failureContextHtml(test: TestData, id: string, copyIconSvg: string): string {
+  const { url, title, probe, outline, dom } = test.failureContext ?? {};
+  const block = (heading: string, lines: string[], open = false) =>
+    `<details class="test-code"${open ? ' open' : ''}><summary>${heading}</summary><pre class="error-stack"><code>${escapeHtml(lines.join('\n'))}</code></pre></details>`;
+  const sections = [
+    url && `<p class="failure-page-url">Page at failure: <code>${escapeHtml(url)}</code>${title ? ` · ${escapeHtml(title)}` : ''}</p>`,
+    probe?.length && block('Failing selector check', probe, true),
+    test.commandLog?.length && block(`Cypress command log (last ${test.commandLog.length})`, test.commandLog),
+    outline?.length && block(`Visible UI at failure (${outline.length})`, outline),
+    dom &&
+      `<details class="test-code"><summary>Page DOM at failure (${Math.ceil(dom.length / 1024)} KB)</summary><button class="btn-action btn-action-sm" onclick="copyAiPrompt(this, 'test-dom-${id}')">${copyIconSvg}<span class="ai-copy-label">Copy DOM</span></button><textarea id="test-dom-${id}" class="ai-prompt-text" aria-label="Page DOM at failure" readonly spellcheck="false">${escapeHtml(dom)}</textarea></details>`
+  ].filter(Boolean);
+  return sections.length ? `<div class="failure-context">${sections.join('')}</div>` : '';
+}
+
 /**
  * Generate the interactive HTML report
  */
@@ -282,6 +297,7 @@ export function generateHtmlReport(summary: ReportSummary): string {
                     )}${(t.consoleErrors ?? []).map(message => `<li><span class="diagnostic-status diagnostic-console">console</span><code>${escapeHtml(message)}</code></li>`).join('')}</ul></details>`
                 : ''
             }
+            ${failureContextHtml(t, `${specIdx}-${testIdx}`, copyIconSvg)}
             ${t.code ? `<details class="test-code"><summary>Test code</summary><pre class="error-stack"><code>${escapeHtml(t.code)}</code></pre></details>` : ''}
             <div class="test-ai-prompt">
               <div class="test-ai-prompt-header">

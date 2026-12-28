@@ -1,5 +1,6 @@
 /// <reference types="cypress" preserve="true" />
-import { FAILED_REQUEST_STATUSES, PLUGIN_FLAG, RECORD_TASK } from './task';
+import { captureFailureContext, describeCommands, type CommandLogAttributes } from './failure-context';
+import { FAILED_REQUEST_STATUSES, FAILURE_CONTEXT, PLUGIN_FLAG, RECORD_TASK } from './task';
 
 export type StepPhase = 'VISIT' | 'FIND' | 'STEP' | 'CHECK' | 'INFO';
 
@@ -26,11 +27,13 @@ interface RecordedNetworkFailure {
 }
 
 const DIAGNOSTICS_LIMIT = 20;
+const COMMAND_LOG_LIMIT = 60;
 const FAILED_REQUEST_STATUS = 500;
 
 const currentTestSteps: RecordedStep[] = [];
 const currentTestNetworkFailures: RecordedNetworkFailure[] = [];
 const currentTestConsoleErrors: string[] = [];
+const currentTestCommands: CommandLogAttributes[] = [];
 let currentBusinessGoal: { goal: string; persona: string } | null = null;
 let currentTestStartedAt = '';
 let previousAttemptEndedAt = Date.now();
@@ -51,9 +54,9 @@ function failedRequestStatuses(): unknown[] {
   return Array.isArray(statuses) ? statuses : [];
 }
 
-function pushDiagnostic<T>(list: T[], item: T): void {
+function pushDiagnostic<T>(list: T[], item: T, limit = DIAGNOSTICS_LIMIT): void {
   list.push(item);
-  if (list.length > DIAGNOSTICS_LIMIT) list.shift();
+  if (list.length > limit) list.shift();
 }
 
 function describeConsoleArg(arg: unknown): string {
@@ -87,10 +90,15 @@ Cypress.on('uncaught:exception', err => {
   pushDiagnostic(currentTestConsoleErrors, `Uncaught ${err.name}: ${err.message}`.slice(0, 500));
 });
 
+Cypress.on('log:added', (attributes: CommandLogAttributes, log?: { get(): CommandLogAttributes }) => {
+  if (attributes.instrument === 'command') pushDiagnostic(currentTestCommands, log?.get() ?? attributes, COMMAND_LOG_LIMIT);
+});
+
 beforeEach(() => {
   currentTestSteps.length = 0;
   currentTestNetworkFailures.length = 0;
   currentTestConsoleErrors.length = 0;
+  currentTestCommands.length = 0;
   currentBusinessGoal = null;
   currentAttemptLeadMs = Date.now() - previousAttemptEndedAt;
   currentTestStartedAt = new Date().toISOString();
@@ -114,6 +122,8 @@ afterEach(function () {
     }
     return;
   }
+  const contextMode = exposed(FAILURE_CONTEXT);
+  const withContext = failed && contextMode !== false;
   cy.task(
     RECORD_TASK,
     {
@@ -126,7 +136,9 @@ afterEach(function () {
       code: failed ? test.body : undefined,
       firstError: failed && test.err ? test.err.stack || `${test.err.name}: ${test.err.message}` : undefined,
       network: failed ? [...currentTestNetworkFailures] : undefined,
-      consoleErrors: failed ? [...currentTestConsoleErrors] : undefined
+      consoleErrors: failed ? [...currentTestConsoleErrors] : undefined,
+      failureContext: withContext ? captureFailureContext(test.err, contextMode === 'dom') : undefined,
+      commandLog: withContext ? describeCommands(currentTestCommands) : undefined
     },
     { log: false }
   );

@@ -46,6 +46,13 @@ const shots = Object.fromEntries(tests.map(test => [test.state, test.screenshots
 assert.deepEqual(shots, { failed: ['failing -- expects the wrong total (failed).png'], flaky: ['passes on the retry.png'], passed: [] }, 'screenshots were not attached by default name and by renamed title');
 assert.deepEqual(tests.map(test => test.state).sort(), ['failed', 'flaky', 'passed']);
 assert.ok(tests.every(test => test.steps.length > 0), 'cy.step was not recorded');
+const { failureContext, commandLog } = tests.find(test => test.state === 'failed');
+assert.match(failureContext.url, /\/cypress\/fixtures\/cart\.html$/, 'the page at failure was not recorded');
+assert.match(failureContext.probe.join('\n'), /similar in the page: cart-total-price/, 'the failing selector was not checked against the page');
+assert.ok(failureContext.outline.includes('button "Pay" [disabled]'), 'the visible UI was not recorded');
+assert.match(failureContext.dom, /data-test="cart-total-price"/, 'the page DOM was not recorded');
+assert.ok(commandLog.includes('type [password field]'), 'the command log was not recorded, or shows a typed password');
+assert.ok(commandLog.some(line => line.startsWith('✘ get [data-test=cart-total]')), 'the failed command is not marked');
 
 const mergeDir = join(workDir, 'merged');
 const merge = spawnSync(bin('neo-reporter'), ['merge', reportsDir, '--out', mergeDir, '--name', 'merged', '--no-history'], { stdio: 'inherit' });

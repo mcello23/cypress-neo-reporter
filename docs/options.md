@@ -27,8 +27,9 @@ Pass these as the third argument of `neoReporter(on, config, options)`, or the s
 | `keepVideos` | `boolean` | `false` | `true` leaves Cypress's videos untouched. Clips of failed and flaky tests are still cut next to them. |
 | `flakyWarnings` | `boolean` | `false` | `true` logs a warning for each flaky test on Azure Pipelines and GitHub Actions, linked to its spec file. The plugin then registers `after:spec` there even with video off. |
 | `failedRequestStatuses` | `number[]` | none | Status codes recorded as failed requests on top of 500 and up, such as `[401, 429]`. |
+| `failureContext` | `false \| { dom?: boolean }` | on, without the DOM | What the page looked like when a test failed, see [Page at failure](#page-at-failure). `false` turns it off. |
 
-The plugin checks the options when Cypress starts. These stop the run with an error: `outputs` that is not an array of the five names, an unknown `theme`, `assets` or `history.provider`, a `maxEmbedMb` below 0, a `history.runs` or `history.maxWeeks` that is not a whole number above 0, an unknown `timeZone`, a `css` that is not a string, a `flakyWarnings` that is not a boolean, a `summaryDir` or `fileName` that is not a non-empty string, a `failedRequestStatuses` that is not an array of whole numbers from 100 to 599, a `redact` other than `false` or an object with optional `patterns` (an array of RegExp), `replace` (a function) and `keepQuery` (a boolean), and a `remoteLanes` that is not an object, whose `azureBlob` is not the `https://` URL of a folder in a container without a query string, whose `sas`, `run`, `reportName`, `fileName`, `projectName` or `releaseStage` is given but is not a non-empty string, or whose `junit` is not `{ path, testName? }` with non-empty strings. The `remoteLanes` messages never repeat the folder URL or a SAS. An unknown option name prints a warning with the names it knows. `generateReports`, `mergeReports` and `neo-reporter merge` check the same way. `reportRoot`, `summaryFiles` and `baseline` are only known to `mergeReports`, so the plugin and `generateReports` warn about them as unknown.
+The plugin checks the options when Cypress starts. These stop the run with an error: `outputs` that is not an array of the five names, an unknown `theme`, `assets` or `history.provider`, a `maxEmbedMb` below 0, a `history.runs` or `history.maxWeeks` that is not a whole number above 0, an unknown `timeZone`, a `css` that is not a string, a `flakyWarnings` that is not a boolean, a `summaryDir` or `fileName` that is not a non-empty string, a `failedRequestStatuses` that is not an array of whole numbers from 100 to 599, a `failureContext` other than `false` or an object with an optional boolean `dom`, a `redact` other than `false` or an object with optional `patterns` (an array of RegExp), `replace` (a function) and `keepQuery` (a boolean), and a `remoteLanes` that is not an object, whose `azureBlob` is not the `https://` URL of a folder in a container without a query string, whose `sas`, `run`, `reportName`, `fileName`, `projectName` or `releaseStage` is given but is not a non-empty string, or whose `junit` is not `{ path, testName? }` with non-empty strings. The `remoteLanes` messages never repeat the folder URL or a SAS. An unknown option name prints a warning with the names it knows. `generateReports`, `mergeReports` and `neo-reporter merge` check the same way. `reportRoot`, `summaryFiles` and `baseline` are only known to `mergeReports`, so the plugin and `generateReports` warn about them as unknown.
 
 By default, videos of passing specs are deleted and a failing spec's full video is replaced by per-test clips under `cypress/videos/<spec>/`, so Cypress Cloud uploads and CI artifact steps do not see the removed files. `keepVideos: true` turns that off.
 
@@ -63,6 +64,19 @@ The file keeps the last `5 × history.runs` lines (50 by default). It only helps
 
 Lines that are not history lines, such as broken JSON or a line without `tests`, are skipped and dropped the next time the file is written.
 
+## Page at failure
+
+When a test fails, the support file records these from the first failed attempt. The report shows them in the failed test, and the AI prompts include all but the DOM:
+
+- The URL and title of the page.
+- **Failing selector check**, for `cy.get` and `cy.contains` errors: how many elements match in the whole page, the part of the selector that breaks, and similar attributes, classes, ids or tags that the page does have.
+- **Command log**: the last 60 commands, requests and assertions, with the failed ones marked. It includes commands of `afterEach` hooks that ran before the capture, and leaves out those with `{ log: false }`. Text typed into a password field is replaced.
+- **Visible UI**: up to 150 visible headings, links, buttons, fields and other elements with a role, with their name, state and value, dialogs and menus first. Only the per-test prompt has it.
+
+`failureContext: { dom: true }` adds the page's DOM, up to 100,000 characters, with a button to copy it. Scripts, styles, SVG content and the values of password and hidden fields are left out, and long rows of the same tag are cut to 8. It is off by default because a DOM can hold data that no screenshot shows. The `summary` output never has it.
+
+The capture runs after the `afterEach` hooks inside your `describe` blocks, so a hook that leaves the page changes what is recorded. A page on another origin, such as one inside `cy.origin`, is not recorded, only the command log is. Shadow DOM and iframes inside the page are not read.
+
 ## Redaction
 
 Redaction is on by default. It replaces these with `[redacted]`:
@@ -73,7 +87,7 @@ Redaction is on by default. It replaces these with `[redacted]`:
 - Values of JSON keys whose name contains `pass`, `secret`, `token`, `api-key`, `api_key` or `apikey`, in any case, such as `"password": "[redacted]"`. Only double-quoted string values are masked.
 - The values of the URL parameters `token`, `access_token`, `sig`, `code`, `key` and `password` after `?`, `&` or `#`, wherever they appear, including steps, console errors and test code.
 
-It also drops the query string and fragment from recorded failed-request URLs and from the target URL. It covers error messages and stacks of every attempt, steps, business goals, console errors, request URLs, test code and the target URL, in every output: HTML, JSON, JUnit, Markdown, AI prompts and chat messages. Test titles, spec names, screenshots and videos are not changed.
+It also drops the query string and fragment from recorded failed-request URLs, the target URL and the URL of the page at failure. The command log, selector check, visible UI and DOM keep query strings, with the values of every parameter that `keepQuery` masks replaced. It covers error messages and stacks of every attempt, steps, business goals, console errors, request URLs, test code, the target URL and the [page at failure](#page-at-failure), in every output: HTML, JSON, JUnit, Markdown, AI prompts and chat messages. Test titles, spec names, screenshots and videos are not changed.
 
 ```ts
 neoReporter(on, config, {
@@ -87,7 +101,7 @@ neoReporter(on, config, {
 
 - `patterns` adds to the built-in patterns. A pattern without the `g` flag is made global.
 - `replace` runs on every captured text after the patterns.
-- `keepQuery: true` keeps the query string and fragment of failed-request URLs and the target URL. In those URLs, the value of every parameter whose name ends with `token`, `key`, `secret`, `sig`, `signature`, `password`, `credential` or `session`, in any case, is masked, such as `refresh_token`, `api_key`, `client_secret` or `X-Amz-Signature`. Add `patterns` for others.
+- `keepQuery: true` keeps the query string and fragment of failed-request URLs, the target URL and the URL of the page at failure. In those URLs, the value of every parameter whose name ends with `token`, `key`, `secret`, `sig`, `signature`, `password`, `credential` or `session`, in any case, is masked, such as `refresh_token`, `api_key`, `client_secret` or `X-Amz-Signature`. Add `patterns` for others.
 - `redact: false` turns off the patterns and the URL trimming.
 
 `mergeReports` and `neo-reporter merge` redact too, so merging also cleans JSON written by 1.x. The only redaction flag of `merge` is `--keep-query`. A merge must get the same `keepQuery`, or it trims the query strings again. `generateHtmlReport`, `generateMarkdownSummary` and `generateJUnitXml` do not redact: they render the summary they are given.

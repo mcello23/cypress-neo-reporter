@@ -44,6 +44,7 @@ npm run e2e
 | `src/index.ts`, `src/plugin.ts` | Package entry points. Everything they export is public API. |
 | `src/reporter.ts` | `createNeoReporter` and `neoReporter`: the Cypress events and the record task. |
 | `src/support.ts`, `src/task.ts` | Browser side: `cy.step`, `cy.addTestContext`, `cy.businessGoal`, request and console capture, and the names it shares with the plugin. |
+| `src/failure-context.ts` | Browser side: the page at failure, the failing selector check and the command log lines. |
 | `src/types.ts`, `src/validate.ts` | Option and report types, and option checks. |
 | `src/summary.ts` | Builds the report data from the Cypress results. Recorded tests are kept in memory here. |
 | `src/output.ts`, `src/merge.ts` | Writes the files, embeds or copies evidence, and merges JSON reports. |

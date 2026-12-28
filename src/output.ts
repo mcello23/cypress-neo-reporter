@@ -69,6 +69,7 @@ export function toSlimSummary(summary: ReportSummary): ReportSummary {
         ...test,
         screenshots: undefined,
         video: undefined,
+        failureContext: test.failureContext && { ...test.failureContext, dom: undefined },
         ...(test.state === 'passed' ? { steps: undefined, code: undefined } : {})
       }))
     }))

@@ -23,6 +23,7 @@ Switch themes, drill from a failure group straight into phased steps and network
 - **Failure groups.** Tests that broke for the same reason sit together, so one fix closes the group.
 - **Run history.** Each failure is marked new, known or fixed against your last 10 runs, read from Azure DevOps or from a history file you keep between runs.
 - **Evidence per test.** Steps, screenshots, a video clip of the failed test, failed requests and console errors.
+- **Page at failure.** Which part of the selector broke, what the page has instead, the last commands and the visible UI. The AI prompts get it too.
 - **Tags.** `@smoke` in a test title becomes a tag, with its own panel and a `tag:smoke` search.
 - **AI triage prompts.** Copy one prompt for the whole run or for one test and paste it into any assistant. No API keys.
 - **Quality gate and chat.** `neo-reporter gate` fails the pipeline on new failures or a low pass rate. `neo-reporter notify` posts the result to Slack or Microsoft Teams.
@@ -103,7 +104,7 @@ Then import the support file in `cypress/support/e2e.ts`:
 import 'cypress-neo-reporter/support';
 ```
 
-The support file records steps, failed requests and console errors for each test. Without it the report still works, without the step list. Without the plugin it records nothing and never fails a test, so a support file shared with another config is safe.
+The support file records steps, failed requests, console errors and the page at failure for each test. Without it the report still works, without the step list. Without the plugin it records nothing and never fails a test, so a support file shared with another config is safe.
 
 Run Cypress headless as usual (`npx cypress run`). The report is written when the run finishes.
 
@@ -149,6 +150,7 @@ Every option is optional.
 | `keepVideos` | `false` | Set to `true` to leave Cypress's own videos in place. |
 | `flakyWarnings` | `false` | Set to `true` to log a warning for each flaky test on Azure Pipelines and GitHub Actions. |
 | `failedRequestStatuses` | none | Status codes recorded as failed requests on top of 500 and up, such as `[401, 429]`. |
+| `failureContext` | on | Records the page at failure: URL, failing selector check, command log and visible UI. `{ dom: true }` adds the page's DOM, `false` turns it off. |
 
 A wrong value, such as an unknown output or time zone, stops the run with an error. An unknown option name prints a warning.
 
@@ -260,10 +262,11 @@ The report holds what the run captured, so share it the way you share test logs:
 - Error messages and stacks. A failed `cy.request` includes its request and response headers and bodies.
 - The code of failed tests, and the steps, goals and test context you log.
 - Failed requests (status 500 and up, plus any `failedRequestStatuses`) and browser console errors.
+- The page at failure: its URL and title, the last commands, and the names and values of visible fields. With `failureContext: { dom: true }`, its DOM. `failureContext: false` records none of it.
 - The target URL, branch, commit and spec owners (git author names).
 - Screenshots and video of failed and flaky tests.
 
-By default `redact` replaces `Authorization`, `Cookie` and `Set-Cookie` values, bearer tokens, JWTs, passwords in URLs, values of JSON keys such as `password`, `secret`, `token` and `api_key`, and the URL parameters `token`, `access_token`, `sig`, `code`, `key` and `password` with `[redacted]`. It also drops the query string from request URLs, unless you set `keepQuery`. Screenshots and videos are never redacted. Details are in [docs/options.md](docs/options.md#redaction).
+By default `redact` replaces `Authorization`, `Cookie` and `Set-Cookie` values, bearer tokens, JWTs, passwords in URLs, values of JSON keys such as `password`, `secret`, `token` and `api_key`, and the URL parameters `token`, `access_token`, `sig`, `code`, `key` and `password` with `[redacted]`. It also drops the query string from request URLs and the URL of the page at failure, unless you set `keepQuery`. Screenshots and videos are never redacted. Details are in [docs/options.md](docs/options.md#redaction).
 
 The HTML makes no network requests, and its Content-Security-Policy blocks them. Copying an AI prompt is different: what you paste goes to that assistant's provider.
 
@@ -305,7 +308,7 @@ The HTML makes no network requests, and its Content-Security-Policy blocks them.
 ## Troubleshooting
 
 - **"Steps are not recorded" in the command log.** The plugin is not registered for this config, or `setupNodeEvents` does not return the config. Use `return neoReporter(on, config, options)`.
-- **"setupNodeEvents did not return the config"** in the run log. Steps, test code, failed requests and console errors are not recorded for this run. End `setupNodeEvents` with `return neoReporter(on, config, options)`.
+- **"setupNodeEvents did not return the config"** in the run log. Steps, test code, failed requests, console errors and the page at failure are not recorded for this run. End `setupNodeEvents` with `return neoReporter(on, config, options)`.
 - **"Ignoring unknown option".** An option name is misspelled. The warning lists the names it knows.
 - **Cypress fails to start or verify.** The shell sets `ELECTRON_RUN_AS_NODE=1`, as VS Code terminals can. Run `unset ELECTRON_RUN_AS_NODE` first, or use another terminal.
 - **"Another plugin replaced neo-reporter's before:run handler".** A plugin registered run events after `neoReporter`. See [Known limitations](#known-limitations).

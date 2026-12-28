@@ -23,7 +23,8 @@ const KNOWN_OPTION_KEYS = [
   'summaryDir',
   'remoteLanes',
   'fileName',
-  'failedRequestStatuses'
+  'failedRequestStatuses',
+  'failureContext'
 ];
 
 export const MERGE_OPTION_KEYS = [...KNOWN_OPTION_KEYS, 'reportRoot', 'summaryFiles', 'baseline'];
@@ -46,6 +47,13 @@ function isValidRedact(redact: unknown): boolean {
     (replace === undefined || typeof replace === 'function') &&
     (keepQuery === undefined || typeof keepQuery === 'boolean')
   );
+}
+
+function isValidFailureContext(failureContext: unknown): boolean {
+  if (failureContext === undefined || failureContext === false) return true;
+  if (typeof failureContext !== 'object' || failureContext === null) return false;
+  const { dom } = failureContext as { dom?: unknown };
+  return dom === undefined || typeof dom === 'boolean';
 }
 
 const isNonEmptyString = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';
@@ -84,7 +92,7 @@ export function validateOptions(options: MergeOptions, knownKeys: readonly strin
   if (unknown.length) {
     console.warn(`[neo-reporter] Ignoring unknown option ${unknown.map(key => `"${key}"`).join(', ')}. Known options: ${knownKeys.join(', ')}.`);
   }
-  const { outputs, theme, history, assets, maxEmbedMb, redact, css, flakyWarnings, summaryDir, fileName, failedRequestStatuses } = options;
+  const { outputs, theme, history, assets, maxEmbedMb, redact, css, flakyWarnings, summaryDir, fileName, failedRequestStatuses, failureContext } = options;
   if (outputs !== undefined) {
     if (!Array.isArray(outputs)) {
       throw new Error(`[neo-reporter] outputs must be an array such as ['html', 'junit'], got ${JSON.stringify(outputs)}.`);
@@ -123,6 +131,9 @@ export function validateOptions(options: MergeOptions, knownKeys: readonly strin
     !(Array.isArray(failedRequestStatuses) && failedRequestStatuses.every(status => Number.isInteger(status) && status >= 100 && status <= 599))
   ) {
     throw new Error(`[neo-reporter] failedRequestStatuses must be an array of HTTP status codes from 100 to 599, such as [401, 429], got ${JSON.stringify(failedRequestStatuses)}.`);
+  }
+  if (!isValidFailureContext(failureContext)) {
+    throw new Error(`[neo-reporter] failureContext must be false or an object with an optional dom (a boolean), got ${JSON.stringify(failureContext)}.`);
   }
   assertRemoteLanes(options.remoteLanes);
   if (history) {

@@ -2,8 +2,15 @@
 
 ## Unreleased
 
+### Features
+
+- Failed and flaky tests show the page at failure: its URL and title, a check of the failing `cy.get` or `cy.contains` against the page with the closest names it does have, the last 60 Cypress commands and the visible UI. The AI prompts include it. `failureContext: { dom: true }` adds the page's DOM with a copy button, and `failureContext: false` turns all of it off.
+- The run log lists the flaky tests of the run, with their spec and number of attempts.
+- The `FailureContext` type is exported.
+
 ### Fixes
 
+- A JWT that the 500-character cut of a console error leaves without its signature is masked too.
 - Per-test clips are cut again with Cypress 16.4 and later, which ship ffmpeg without ffprobe. Without ffprobe the video length is read from ffmpeg, so Cypress below 15.16 gets clips too, and the "ffprobe not found" warning is gone.
 - The HTML report declares an empty icon, so browsers no longer request `/favicon.ico` from the server that hosts the report and log a 404 for it.
 

@@ -1378,6 +1378,20 @@ export const REPORT_CSS: string = `    :root {
     .test-code {
       margin-top: 12px;
     }
+    .failure-page-url {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .failure-page-url code {
+      font-family: var(--font-mono);
+      word-break: break-all;
+      color: var(--text-primary);
+    }
+    .failure-context pre {
+      max-height: 360px;
+      overflow: auto;
+    }
     .diagnostics-list {
       list-style: none;
       display: flex;

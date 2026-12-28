@@ -11,6 +11,16 @@ export function toTestState(test: CypressCommandLine.TestResult): TestData['stat
   return state === 'passed' && test.attempts?.some(attempt => attempt.state === 'failed') ? 'flaky' : state;
 }
 
+export function flakyRunSummary(runs: CypressCommandLine.RunResult[]): string[] {
+  const flaky = runs.flatMap(run =>
+    (run.tests ?? [])
+      .filter(test => toTestState(test) === 'flaky')
+      .map(test => `  - ${toSourceSpecPath(run.spec.relative)} › ${test.title.join(' › ')} (${test.attempts.length} attempts)`)
+  );
+  if (flaky.length === 0) return [];
+  return [`[neo-reporter] ${flaky.length} flaky test${flaky.length === 1 ? '' : 's'} (failed, then passed on retry):`, ...flaky];
+}
+
 export function hasFailureEvidence(test: TestData): boolean {
   return test.state === 'failed' || test.state === 'flaky';
 }
@@ -169,6 +179,8 @@ export function buildReportSummary(
         video: clipPath && existsSync(clipPath) ? mediaFile(clipPath) : undefined,
         network: recorded?.network,
         consoleErrors: recorded?.consoleErrors?.map(stripAnsi),
+        failureContext: recorded?.failureContext,
+        commandLog: recorded?.commandLog?.map(stripAnsi),
         tags: [...new Set(t.title.join(' ').match(TITLE_TAG))]
       };
     });

@@ -48,6 +48,7 @@ export interface NeoReporterOptions extends Omit<ReporterOptions, 'historyLoader
   keepVideos?: boolean;
   flakyWarnings?: boolean;
   failedRequestStatuses?: number[];
+  failureContext?: false | { dom?: boolean };
 }
 
 export interface MergeOptions extends NeoReporterOptions {
@@ -67,6 +68,16 @@ export interface RecordedTestPayload {
   firstError?: string;
   network?: NetworkFailure[];
   consoleErrors?: string[];
+  failureContext?: FailureContext;
+  commandLog?: string[];
+}
+
+export interface FailureContext {
+  url?: string;
+  title?: string;
+  probe?: string[];
+  outline?: string[];
+  dom?: string;
 }
 
 export interface NetworkFailure {
@@ -116,6 +127,8 @@ export interface TestData {
   video?: EmbeddedFile;
   network?: NetworkFailure[];
   consoleErrors?: string[];
+  failureContext?: FailureContext;
+  commandLog?: string[];
   tags?: string[];
 }
 

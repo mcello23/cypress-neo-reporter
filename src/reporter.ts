@@ -5,8 +5,8 @@ import { attachRunHistory, createHistoryLoader } from './history';
 import { rollingLanesAppendix } from './merge';
 import { needsHistory, resolveOutputDir, writeReportOutputs, type ReportFiles } from './output';
 import { applyRedaction } from './redact';
-import { buildReportSummary, recordedTestKey, recordedTests, toTestState } from './summary';
-import { FAILED_REQUEST_STATUSES, PLUGIN_FLAG, RECORD_TASK } from './task';
+import { buildReportSummary, flakyRunSummary, recordedTestKey, recordedTests, toTestState } from './summary';
+import { FAILED_REQUEST_STATUSES, FAILURE_CONTEXT, PLUGIN_FLAG, RECORD_TASK } from './task';
 import {
   DEFAULT_OUTPUTS,
   type HistoryLoader,
@@ -42,6 +42,8 @@ export function createNeoReporter(config: Cypress.PluginConfigOptions, options: 
   if (config.expose) config.expose[PLUGIN_FLAG] = true;
   else config.env[PLUGIN_FLAG] = true;
   if (options.failedRequestStatuses) (config.expose ?? config.env)[FAILED_REQUEST_STATUSES] = options.failedRequestStatuses;
+  if (options.failureContext === false) (config.expose ?? config.env)[FAILURE_CONTEXT] = false;
+  else if (options.failureContext?.dom) (config.expose ?? config.env)[FAILURE_CONTEXT] = 'dom';
   let historyLoader: HistoryLoader | null | undefined;
   let beforeRunSeen = false;
   const warnFlaky = options.flakyWarnings === true && supportsFlakyWarnings();
@@ -67,7 +69,7 @@ export function createNeoReporter(config: Cypress.PluginConfigOptions, options: 
       const resolved = details?.config;
       if (resolved && !(resolved.expose ?? resolved.env)?.[PLUGIN_FLAG]) {
         console.warn(
-          '[neo-reporter] setupNodeEvents did not return the config, so steps, test code, failed requests and console errors are not recorded. End setupNodeEvents with: return neoReporter(on, config, options)'
+          '[neo-reporter] setupNodeEvents did not return the config, so steps, test code, failed requests, console errors and the page at failure are not recorded. End setupNodeEvents with: return neoReporter(on, config, options)'
         );
       }
       try {
@@ -93,7 +95,9 @@ export function createNeoReporter(config: Cypress.PluginConfigOptions, options: 
             code: previous?.code ?? recorded.code,
             firstError: previous?.firstError ?? recorded.firstError,
             network: previous?.network ?? recorded.network,
-            consoleErrors: previous?.consoleErrors ?? recorded.consoleErrors
+            consoleErrors: previous?.consoleErrors ?? recorded.consoleErrors,
+            failureContext: previous?.failureContext ?? recorded.failureContext,
+            commandLog: previous?.commandLog ?? recorded.commandLog
           });
         } catch (error) {
           console.warn(`[neo-reporter] Recording a test failed: ${error}`);
@@ -128,6 +132,7 @@ export function createNeoReporter(config: Cypress.PluginConfigOptions, options: 
     async afterRun(results: CypressCommandLine.CypressRunResult | CypressCommandLine.CypressFailedRunResult | undefined): Promise<void> {
       if (!results || !('runs' in results)) return;
       try {
+        flakyRunSummary(results.runs).forEach(line => console.log(line));
         await generateReports(results, { ...options, historyLoader });
       } catch (error) {
         console.warn(`[neo-reporter] Writing the report failed: ${error}`);

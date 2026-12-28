@@ -81,7 +81,20 @@ export function sampleSummary(): ReportSummary {
       ...filler('Checkout', 12)
     ]),
     spec('cart/cart-summary.cy.ts', 'Ana Ruiz', [
-      failed(['Cart summary', 'updates total when quantity changes'], cartTotalError),
+      failed(['Cart summary', 'updates total when quantity changes'], cartTotalError, {
+        failureContext: {
+          url: 'https://staging.acme.test/cart',
+          title: 'Cart · Acme',
+          probe: [
+            'Selector `[data-test=cart-total]`: 0 matches in the whole page',
+            '  Nothing matches `[data-test=cart-total]`',
+            '  No element has [data-test=cart-total]; similar in the page: cart-total-price, cart-items'
+          ],
+          outline: ['[overlay] dialog "Something went wrong"', '[overlay] button "Try again"', 'heading 1 "Your cart"', 'textbox "Discount code" [value="SPRING10"]', 'button "Pay" [disabled]'],
+          dom: '<body>\n  <main>\n    <h1>Your cart</h1>\n    <p data-test="cart-total-price">€100.00</p>\n    <button disabled="">Pay</button>\n  </main>\n</body>'
+        },
+        commandLog: ['visit /cart', 'get [data-test=discount]', 'type SPRING10{enter}', 'fetch GET 503 /api/cart/totals', '✘ get [data-test=cart-total]']
+      }),
       failed(['Cart summary', 'removes the last item'], cartTotalError),
       passed(['Cart summary', 'keeps the cart after reload']),
       ...filler('Cart summary', 10)

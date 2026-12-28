@@ -3,6 +3,8 @@ import { firstLine, formatDuration } from './format';
 import type { ReportSummary, SpecData, TestData } from './types';
 
 const AI_PROMPT_STEP_TAIL = 20;
+const AI_PROMPT_COMMAND_TAIL = 25;
+const AI_PROMPT_OUTLINE_LINES = 80;
 
 export interface FailedTest {
   spec: SpecData;
@@ -115,7 +117,7 @@ export function historySentence(summary: ReportSummary, failure: FailedTest): st
 }
 
 /** Everything known about one failure: error, executed steps, test code and screenshots. */
-function buildFailureBlock({ spec, test }: FailedTest, heading: string, summary?: ReportSummary): string[] {
+function buildFailureBlock({ spec, test }: FailedTest, heading: string, summary?: ReportSummary, detailed = false): string[] {
   const lines: string[] = [
     '---',
     heading,
@@ -147,6 +149,17 @@ function buildFailureBlock({ spec, test }: FailedTest, heading: string, summary?
   }
   if (test.consoleErrors?.length) {
     lines.push('Console errors:', fence(test.consoleErrors.map(message => `- ${message}`).join('\n')));
+  }
+  const { url, title, probe = [], outline = [] } = test.failureContext ?? {};
+  if (url) lines.push('Page at failure:', fence([url, title].filter(Boolean).join('\n')));
+  if (probe.length) lines.push('Failing selector checked against the page at failure:', fence(probe.join('\n')));
+  if (test.commandLog?.length) {
+    const tail = test.commandLog.slice(-AI_PROMPT_COMMAND_TAIL);
+    lines.push(`Cypress command log (last ${tail.length} of ${test.commandLog.length}):`, fence(tail.join('\n')));
+  }
+  if (detailed && outline.length) {
+    const shown = outline.slice(0, AI_PROMPT_OUTLINE_LINES);
+    lines.push(`Visible UI at failure (role "name" [state], first ${shown.length} of ${outline.length}):`, fence(shown.join('\n')));
   }
   if (test.code) lines.push('Test code:', fence(test.code, 'ts'));
   if (test.screenshots?.length) lines.push(`Screenshots: ${test.screenshots.map(shot => shot.name).join(', ')}`);
@@ -192,7 +205,7 @@ export function buildSingleTestPrompt(summary: ReportSummary, failure: FailedTes
     DATA_NOTE,
     ''
   ];
-  lines.push(...buildFailureBlock(failure, `## ${copy.heading} — ${failure.spec.specName}`, summary));
+  lines.push(...buildFailureBlock(failure, `## ${copy.heading} — ${failure.spec.specName}`, summary, true));
   return lines.join('\n');
 }
 

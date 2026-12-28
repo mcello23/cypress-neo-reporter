@@ -14,7 +14,7 @@ module.exports = defineConfig({
         renameSync(details.path, renamed);
         return { path: renamed };
       });
-      neoReporter(on, config, { reportName: 'e2e', history: false });
+      neoReporter(on, config, { reportName: 'e2e', history: false, failureContext: { dom: true } });
       return config;
     }
   }

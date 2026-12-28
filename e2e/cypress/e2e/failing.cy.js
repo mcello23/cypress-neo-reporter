@@ -1,6 +1,9 @@
 describe('failing', () => {
   it('expects the wrong total', () => {
-    cy.step('Expect 1 and 1 to make 3', 'CHECK');
-    cy.wrap(1 + 1, { timeout: 500 }).should('equal', 3);
+    cy.step('Open the cart', 'VISIT');
+    cy.visit('cypress/fixtures/cart.html');
+    cy.get('[data-test=card-pin]').type('PIN-4711');
+    cy.step('Expect the discounted total', 'CHECK');
+    cy.get('[data-test=cart-total]', { timeout: 500 }).should('contain', '€90.00');
   });
 });
